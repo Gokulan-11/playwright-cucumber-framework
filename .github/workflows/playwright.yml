@@ -1,0 +1,40 @@
+name: Cucumber Playwright Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BROWSER: chrome
+      HEADLESS: "true"
+      VIDEO_ENABLED: "false"
+      TRACE_ENABLED: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Install Chrome for Playwright
+        run: npx playwright install --with-deps chrome
+      - name: Run Cucumber tests
+        run: npx cucumber-js --profile chrome
+      - name: Upload reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            reports/cucumber-report.html
+            reports/cucumber-report.json
+            reports/screenshots/
+          retention-days: 30
