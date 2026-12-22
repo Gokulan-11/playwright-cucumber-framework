@@ -13,6 +13,11 @@ import { PlaywrightWrapper } from '../utils/wrapper';
 import { AccountPage } from '../pages/account.page';
 import { LeadsPage } from '../pages/leads.page';
 import { LoginPage } from '../pages/login.page';
+import { ContactPage } from '../pages/contact.page';
+import { QuotePage } from '../pages/quote.page';
+import { CancelQuotePage } from '../pages/cancelQuote.page';
+import { EditLeadPage } from '../pages/editLead.page';
+import { deleteOldFiles } from '../utils/cleanup';
 
 // Initialize logger for this module
 const logger = createLogger('hooks');
@@ -40,7 +45,15 @@ BeforeAll(async function () {
  */
 AfterAll(async function () {
   logger.info('Cleaning up test environment');
-  // Placeholder for any cleanup operations needed after all tests
+  const keepDays = Number(process.env.KEEP_DAYS) || 7;
+  try {
+    for (const folder of ['./reports/screenshots', './reports/videos', './reports/traces']) {
+      const count = await deleteOldFiles(folder, keepDays);
+      logger.info(`Deleted ${count} old file(s) from ${folder}`);
+    }
+  } catch (error) {
+    logger.warn(`Cleanup skipped: ${error}`);
+  }
   logger.info('Test environment cleanup complete');
 });
 
@@ -62,7 +75,7 @@ Before(async function (this: CustomWorld, scenario) {
 
   const browserType = this.parameters.browser || BROWSER;
   logger.info(`Using browser: ${browserType}`);
-  
+
   // Launch appropriate browser based on browser type parameter
   switch (browserType.toLowerCase()) {
     case 'chrome':
@@ -113,15 +126,34 @@ Before(async function (this: CustomWorld, scenario) {
   this.loginPage = new LoginPage(this.wrapper);
   this.accountPage = new AccountPage(this.wrapper);
   this.leadsPage = new LeadsPage(this.wrapper);
+  this.contactPage = new ContactPage(this.wrapper);
+  this.quotePage = new QuotePage(this.wrapper);
+  this.cancelQuotePage = new CancelQuotePage(this.wrapper);
+  this.editLeadPage = new EditLeadPage(this.wrapper);
 });
 
 AfterStep(async function (this: CustomWorld, { pickleStep, result }): Promise<void> {
+
   if (!this.page) {
     return;
   }
 
   const stepPassed = result?.status === Status.PASSED;
   const stepFailed = result?.status === Status.FAILED;
+
+  // Log step execution status
+  if (stepPassed) {
+    logger.info(`[PASS] ${pickleStep.text}`);
+  }
+  else if (stepFailed) {
+    logger.error(`[FAIL] ${pickleStep.text}`);
+    logger.error(`Error Details: ${result?.message}`);
+  }
+  else {
+    logger.warn(`[${result?.status}] ${pickleStep.text}`);
+  }
+
+  // Screenshot configuration
   const shouldCaptureScreenshot = stepFailed
     ? screenshotOptions.takeOnFailure
     : stepPassed && screenshotOptions.takeOnSuccess;
@@ -134,11 +166,19 @@ AfterStep(async function (this: CustomWorld, { pickleStep, result }): Promise<vo
     .replace(/[^a-z0-9]+/gi, '-')
     .replace(/^-|-$/g, '')
     .slice(0, 80);
+
   const suffix = stepFailed ? 'failure' : 'success';
-  const screenshotPath = `${screenshotOptions.path}${this.testName}-${stepName}-${Date.now()}-${suffix}.png`;
-  const screenshot = await this.page.screenshot({ path: screenshotPath, fullPage: false });
+
+  const screenshotPath =
+    `${screenshotOptions.path}${this.testName}-${stepName}-${Date.now()}-${suffix}.png`;
+
+  const screenshot = await this.page.screenshot({
+    path: screenshotPath,
+    fullPage: false
+  });
 
   this.attach(screenshot, 'image/png');
+
   logger.info(`Step screenshot saved to: ${screenshotPath}`);
 });
 
@@ -154,26 +194,44 @@ AfterStep(async function (this: CustomWorld, { pickleStep, result }): Promise<vo
 After(async function (this: CustomWorld, scenario) {
   logger.info(`Finishing scenario: ${this.testName}`);
 
+  // Log scenario result based on status
+  if (scenario.result?.status === Status.PASSED) {
+
+    logger.info(`[SCENARIO PASSED] ${this.testName}`);
+
+  }
+  else if (scenario.result?.status === Status.FAILED) {
+
+    logger.error(`[SCENARIO FAILED] ${this.testName}`);
+    logger.error(`Failure Reason: ${scenario.result.message}`);
+
+  }
+  else {
+
+    logger.warn(`[SCENARIO ${scenario.result?.status}] ${this.testName}`);
+
+  }
+
   const scenarioFailed = scenario.result?.status === Status.FAILED;
   const shouldCaptureScreenshot = scenarioFailed
     ? screenshotOptions.takeOnFailure
     : scenario.result?.status === Status.PASSED && screenshotOptions.takeOnSuccess;
 
   if (this.page && shouldCaptureScreenshot) {
-      // Generate timestamp for unique filename
-      const timeStamp = Date.now();
-      // Create screenshot path with scenario name and timestamp
-      const suffix = scenarioFailed ? 'failure' : 'success';
-      const screenshotPath = `${screenshotOptions.path}${this.testName}-${timeStamp}-${suffix}.png`;
-      
-      // Take screenshot and save to file
-      await this.page.screenshot({ path: screenshotPath, fullPage: false });
-      
-      // Read screenshot file and attach to test report
-      const screenshot = fs.readFileSync(screenshotPath);
-      this.attach(screenshot, 'image/png');
+    // Generate timestamp for unique filename
+    const timeStamp = Date.now();
+    // Create screenshot path with scenario name and timestamp
+    const suffix = scenarioFailed ? 'failure' : 'success';
+    const screenshotPath = `${screenshotOptions.path}${this.testName}-${timeStamp}-${suffix}.png`;
 
-      logger.info(`Screenshot saved to: ${screenshotPath}`);
+    // Take screenshot and save to file
+    await this.page.screenshot({ path: screenshotPath, fullPage: false });
+
+    // Read screenshot file and attach to test report
+    const screenshot = fs.readFileSync(screenshotPath);
+    this.attach(screenshot, 'image/png');
+
+    logger.info(`Screenshot saved to: ${screenshotPath}`);
   }
 
   // Save trace file if tracing is enabled
@@ -182,14 +240,14 @@ After(async function (this: CustomWorld, scenario) {
     const timeStamp = Date.now();
     // Create trace path with scenario name and timestamp
     const tracePath = `${traceOptions.path}${this.testName}${timeStamp}.zip`;
-    
+
     // Stop tracing and save trace file
     await this.context.tracing.stop({ path: tracePath });
-    
+
     // Read trace file and attach to test report for Allure integration
     const trace = fs.readFileSync(tracePath);
     this.attach(trace, 'application/zip');
-    
+
     logger.info(`Trace saved to: ${tracePath}`);
   }
 

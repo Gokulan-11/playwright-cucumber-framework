@@ -20,5 +20,4 @@ Feature: Create Lead in Leaftaps CRM
 
     Examples:
       | companyName | firstName | lastName | title           |
-      | TestLeaf    | Hari      | R        |  Vice President |
-      | Qeagle    | Bhuvanesh | Moorthy   | Automation Tester |
+      | TestLeaf    | Gokul | S   | Automation Tester |

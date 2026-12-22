@@ -11,6 +11,10 @@ import { PlaywrightWrapper } from '../utils/wrapper';
 import { AccountPage } from '../pages/account.page';
 import { LeadsPage } from '../pages/leads.page';
 import { LoginPage } from '../pages/login.page';
+import { ContactPage } from '../pages/contact.page';
+import { QuotePage } from '../pages/quote.page';
+import { CancelQuotePage } from '../pages/cancelQuote.page';
+import { EditLeadPage } from '../pages/editLead.page';
 
 /**
  * CustomWorld interface - extends the base Cucumber World
@@ -66,11 +70,17 @@ export class CustomWorld extends World<WorldParameters> {
     loginPage: LoginPage | null = null;
     accountPage: AccountPage | null = null;
     leadsPage: LeadsPage | null = null;
-
+    contactPage: ContactPage | null = null;
+    quotePage: QuotePage | null = null;
+    cancelQuotePage: CancelQuotePage | null = null;
+    editLeadPage: EditLeadPage | null = null;
     constructor(options: IWorldOptions<WorldParameters>) {
         super(options);
         this.parameters = options.parameters;
     }
+
+    //For Quote Name capture
+    quoteName!: string;
 }
 
 setWorldConstructor(CustomWorld);
