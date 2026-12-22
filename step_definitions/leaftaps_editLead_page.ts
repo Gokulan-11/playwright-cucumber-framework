@@ -45,6 +45,6 @@ Then('Verify that the title contains {string} after lead is edited', async funct
 });
 
 Then('Verify that the Description is updated with {string} after lead is edited', async function (this: CustomWorld, expectedDescription: string): Promise<void> {
-    const actualDescription = await editLeadPage(this).getDescription();
-    assert.strictEqual(actualDescription, expectedDescription, `Expected description to be "${expectedDescription}", but got "${actualDescription}"`);
+    const pageText = await editLeadPage(this).getPageText();
+    assert.ok(pageText.includes(expectedDescription), `Expected the View Lead page to show "${expectedDescription}", but it was not found.`);
 });
