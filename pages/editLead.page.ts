@@ -40,5 +40,8 @@ export class EditLeadPage {
         const descriptionValue = await this.descriptionInput.inputValue();
         return descriptionValue;
     }
+    async getPageText(): Promise<string> {
+    return this.wrapper.getText('body');
+}
 
 }
